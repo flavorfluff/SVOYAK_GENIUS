@@ -2661,9 +2661,17 @@
 
     async function ensureFirebase() {
       if (currentUser && db) return true;
-      if (typeof __firebase_config === 'undefined') return false;
       try {
-        const firebaseConfig = JSON.parse(__firebase_config);
+    const firebaseConfig = {
+        apiKey: "AIzaSyDm4hzSG_Up_CWaQ8cCtDdrUEV--wS722Q",
+        authDomain: "svoyak-38357.firebaseapp.com",
+        databaseURL: "https://svoyak-38357-default-rtdb.firebaseio.com",
+        projectId: "svoyak-38357",
+        storageBucket: "svoyak-38357.firebasestorage.app",
+        messagingSenderId: "487216136949",
+        appId: "1:487216136949:web:7c3ea8f82faeda01ac3bbc",
+        measurementId: "G-C5P0MYK0C1"
+    };
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
