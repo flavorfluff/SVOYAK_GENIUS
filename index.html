@@ -1689,7 +1689,11 @@
         <h3 style="margin:0;font-size:20px;">✏️ Визуальный редактор вопросов</h3>
         <button class="btn btn-ghost" style="padding:6px 12px;" onclick="closeEditor()">✕</button>
       </div>
-
+<div id="pack-switcher" class="editor-tabs" style="margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:8px;">
+        <button type="button" class="editor-tab-btn" data-pack="1" onclick="switchGamePack(1)">🎮 Игра 1</button>
+        <button type="button" class="editor-tab-btn" data-pack="2" onclick="switchGamePack(2)">🎮 Игра 2</button>
+        <button type="button" class="editor-tab-btn" data-pack="3" onclick="switchGamePack(3)">🎮 Игра 3</button>
+      </div>
       <div id="editor-tabs" class="editor-tabs">
         <button class="editor-tab-btn active" data-tab="0" onclick="switchEditorTab(0)">Раунд 1</button>
         <button class="editor-tab-btn" data-tab="1" onclick="switchEditorTab(1)">Раунд 2</button>
@@ -1716,7 +1720,44 @@
     /* =========================================================================
        ДАННЫЕ ПО УМОЛЧАНИЮ (НЕЙТРАЛЬНЫЕ)
     ========================================================================= */
-    const STORAGE_KEY = 'svoyak_standalone_questions_v2';
+    const PACK_INDEX_KEY = 'svoyak_active_pack_v1';
+let currentPackId = parseInt(localStorage.getItem(PACK_INDEX_KEY) || '1', 10);
+if (![1, 2, 3].includes(currentPackId)) currentPackId = 1;
+let STORAGE_KEY = currentPackId === 1
+  ? 'svoyak_standalone_questions_v2'
+  : `svoyak_standalone_questions_v2_pack${currentPackId}`;
+
+function updatePackButtonsUI() {
+  document.querySelectorAll('#pack-switcher .editor-tab-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.pack) === currentPackId);
+  });
+}
+
+function switchGamePack(packId) {
+  if (![1, 2, 3].includes(packId)) return;
+  currentPackId = packId;
+  localStorage.setItem(PACK_INDEX_KEY, String(packId));
+  STORAGE_KEY = packId === 1
+    ? 'svoyak_standalone_questions_v2'
+    : `svoyak_standalone_questions_v2_pack${packId}`;
+
+  if (typeof loadGameData === 'function') {
+    gameData = loadGameData();
+  } else {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      gameData = saved || JSON.parse(JSON.stringify(DEFAULT_GAME_DATA));
+    } catch (e) {
+      gameData = JSON.parse(JSON.stringify(DEFAULT_GAME_DATA));
+    }
+  }
+
+  editorDraft = JSON.parse(JSON.stringify(gameData));
+  updatePackButtonsUI();
+  if (typeof renderEditorBody === 'function') renderEditorBody();
+  if (typeof renderBoard === 'function') renderBoard(currentRoundIdx || 0);
+  if (typeof showToast === 'function') showToast(`Выбрана Игра ${packId}`);
+}
     const AVATARS = ['😎', '🦊', '👑', '🔥', '🎸', '🎬', '🐱', '🚀', '🎧', '🎯'];
     const COLORS = ['#ec4899', '#22d3ee', '#f59e0b', '#10b981', '#a855f7', '#fb7185'];
 
@@ -2569,6 +2610,7 @@ function renderMediaInContainer(containerId, obj) {
       renderEditorTabs();
       renderEditorBody();
       document.getElementById('editor-modal').classList.remove('hidden');
+      updatePackButtonsUI();
     }
 
     function closeEditor() {
