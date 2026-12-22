@@ -1540,7 +1540,7 @@
         Демо-режим контроллера: кнопка срабатывает с виброоткликом и звуком.
       </p>
 
-      <div class="ctrl-final-card">
+      <div id="ctrl-final-card" class="ctrl-final-card hidden">
         <div style="font-size:11px;font-weight:800;color:var(--amber);text-transform:uppercase;text-align:center;">
           Секретная ставка и ответ (Финал)
         </div>
@@ -2974,6 +2974,7 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
           const list = [];
           snap.forEach(d => list.push({ id: d.id, ...d.data() }));
           if (list.length > 0) {
+            list.sort((a, b) => (b.score || 0) - (a.score || 0));
             players = list.slice(0, 6).map((p, i) => ({
               id: p.id,
               name: p.name || `Игрок ${i + 1}`,
@@ -3105,18 +3106,77 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
             qBox.classList.add('hidden');
           }
         }
+          const finalCard = document.getElementById('ctrl-final-card');
+if (finalCard) finalCard.classList.toggle('hidden', !(data && data.phase === 'final'));
         }, (e) => console.error('Controller room snapshot error:', e));
-
+window.launchConfetti = function () {
+  const colors = ['#f59e0b', '#06b6d4', '#10b981', '#ec4899', '#8b5cf6', '#facc15'];
+  for (let i = 0; i < 45; i++) {
+    const p = document.createElement('div');
+    const size = Math.random() * 8 + 5;
+    p.style.cssText = `
+      position: fixed;
+      top: -12px;
+      left: ${Math.random() * 100}vw;
+      width: ${size}px;
+      height: ${size * 0.6}px;
+      background: ${colors[Math.floor(Math.random() * colors.length)]};
+      border-radius: 2px;
+      z-index: 99999;
+      pointer-events: none;
+      transform: rotate(${Math.random() * 360}deg);
+    `;
+    document.body.appendChild(p);
+    const duration = Math.random() * 1200 + 1200;
+    const xMove = (Math.random() - 0.5) * 160;
+    p.animate([
+      { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
+      { transform: `translate(${xMove}px, 105vh) rotate(${Math.random() * 720}deg)`, opacity: 0.2 }
+    ], { duration, easing: 'cubic-bezier(.25,.46,.45,.94)' }).onfinish = () => p.remove();
+  }
+};
+        window.launchSadEmojis = function () {
+  const emojis = ['😢', '😞', '😔', '💔', '🌧️'];
+  for (let i = 0; i < 20; i++) {
+    const p = document.createElement('div');
+    const size = Math.random() * 14 + 22;
+    p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    p.style.cssText = `
+      position: fixed;
+      top: -40px;
+      left: ${Math.random() * 92}vw;
+      font-size: ${size}px;
+      z-index: 99999;
+      pointer-events: none;
+    `;
+    document.body.appendChild(p);
+    const duration = Math.random() * 1000 + 1800;
+    const xMove = (Math.random() - 0.5) * 80;
+    p.animate([
+      { transform: `translate(0, 0) rotate(0deg)`, opacity: 0.95 },
+      { transform: `translate(${xMove}px, 105vh) rotate(${(Math.random() - 0.5) * 40}deg)`, opacity: 0.1 }
+    ], { duration, easing: 'ease-in' }).onfinish = () => p.remove();
+  }
+};
         if (unsubPlayers) unsubPlayers();
         unsubPlayers = onSnapshot(playersColRef(code), (pSnap) => {
           const list = [];
           pSnap.forEach(d => list.push({ id: d.id, ...d.data() }));
           list.sort((a, b) => (b.score || 0) - (a.score || 0));
           const rankIdx = list.findIndex(p => p.id === myPlayerId);
-          if (rankIdx !== -1) {
-            document.getElementById('ctrl-score').textContent = list[rankIdx].score || 0;
-            document.getElementById('ctrl-rank').textContent = `${rankIdx + 1} место`;
-          }
+        if (rankIdx !== -1) {
+  const newScore = list[rankIdx].score || 0;
+  if (typeof window._lastCtrlScore === 'number') {
+    if (newScore > window._lastCtrlScore) {
+      if (window.launchConfetti) window.launchConfetti();
+    } else if (newScore < window._lastCtrlScore) {
+      if (window.launchSadEmojis) window.launchSadEmojis();
+    }
+  }
+  window._lastCtrlScore = newScore;
+  document.getElementById('ctrl-score').textContent = newScore;
+  document.getElementById('ctrl-rank').textContent = `${rankIdx + 1} место`;
+}
         }, (e) => console.error('Controller players snapshot error:', e));
       } catch (e) {
         err.textContent = 'Ошибка входа: ' + e.message;
