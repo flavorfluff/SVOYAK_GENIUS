@@ -1527,6 +1527,10 @@
     </div>
 
     <div class="ctrl-center">
+      <div id="ctrl-question-box" class="hidden" style="width:100%;max-width:420px;background:var(--bg-elevated);border:1px solid var(--border);border-radius:14px;padding:12px 16px;text-align:center;margin-bottom:10px;box-sizing:border-box;">
+    <div id="ctrl-question-meta" style="font-size:12px;font-weight:700;color:var(--cyan);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:6px;"></div>
+    <div id="ctrl-question-text" style="font-size:16px;line-height:1.4;color:var(--text);"></div>
+  </div>
       <div id="ctrl-status-badge" class="status-badge">⚡ Нажмите, когда готовы ответить!</div>
       <button id="ctrl-buzzer-btn" class="buzzer-btn ready" onclick="pressLocalBuzzer()">
         <span id="ctrl-buzzer-emoji" style="font-size:46px;">⚡</span>
@@ -2286,6 +2290,9 @@ function importAllPacks(input) {
 
       document.getElementById('modal-category').textContent = cat.title;
       document.getElementById('modal-value').textContent = qObj.value;
+      if (typeof window.syncQuestionToRoom === 'function') {
+    window.syncQuestionToRoom({ cat: cat.title, val: qObj.value, text: qObj.q });
+  }
       document.querySelectorAll('.val-span').forEach(el => { el.textContent = qObj.value; });
       document.getElementById('modal-answer-box').classList.add('hidden');
       const badge = document.getElementById('modal-special-badge');
@@ -2465,6 +2472,9 @@ function renderMediaInContainer(containerId, obj) {
       if (isOnlineHost && window.syncRoomState) {
         window.syncRoomState({ phase: 'board', buzzOpen: false, buzzedPlayerId: null, buzzedPlayerName: null });
       }
+      if (typeof window.syncQuestionToRoom === 'function') {
+    window.syncQuestionToRoom(null);
+  }
     }
 
     function startQuestionTimer(sec) {
@@ -3082,6 +3092,19 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
             text.textContent = 'ЖДЁМ...';
             badge.textContent = 'Ожидайте вопроса от ведущего';
           }
+          const qBox = document.getElementById('ctrl-question-box');
+        const qMeta = document.getElementById('ctrl-question-meta');
+        const qText = document.getElementById('ctrl-question-text');
+        if (qBox && qMeta && qText) {
+          const cq = data && data.currentQuestion;
+          if (cq && cq.text) {
+            qMeta.textContent = `${cq.cat || ''} · ${cq.val || ''}`.replace(/^ · | · $/g, '');
+            qText.textContent = cq.text;
+            qBox.classList.remove('hidden');
+          } else {
+            qBox.classList.add('hidden');
+          }
+        }
         }, (e) => console.error('Controller room snapshot error:', e));
 
         if (unsubPlayers) unsubPlayers();
@@ -3100,7 +3123,14 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
         err.classList.remove('hidden');
       }
     };
-
+window.syncQuestionToRoom = async function (qPayload) {
+  if (!roomCode || !db) return;
+  try {
+    await updateDoc(roomDocRef(roomCode), { currentQuestion: qPayload || null });
+  } catch (e) {
+    console.error('syncQuestionToRoom error:', e);
+  }
+};
     window.pressOnlineBuzzer = async function () {
       if (!isOnlinePlayer || !roomCode || !db || !myPlayerId) return;
       if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
