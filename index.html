@@ -1705,6 +1705,11 @@
 
       <div class="editor-modal-footer">
         <button class="btn btn-ghost" onclick="resetEditorDefault()">🔄 Сбросить по умолчанию</button>
+        <button type="button" class="btn btn-ghost" onclick="exportAllPacks()">💾 Скачать все 3 игры</button>
+        <label class="btn btn-ghost" style="cursor:pointer;">
+          📂 Загрузить
+          <input type="file" accept=".json,application/json" class="hidden" onchange="importAllPacks(this)" />
+        </label>
         <button class="btn btn-cyan" onclick="saveEditor()">💾 Сохранить и применить</button>
       </div>
     </div>
@@ -1757,6 +1762,47 @@ function switchGamePack(packId) {
   if (typeof renderEditorBody === 'function') renderEditorBody();
   if (typeof renderBoard === 'function') renderBoard(currentRoundIdx || 0);
   if (typeof showToast === 'function') showToast(`Выбрана Игра ${packId}`);
+}
+    function exportAllPacks() {
+  const backup = {
+    version: 1,
+    activePack: currentPackId,
+    packs: {
+      1: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2') || 'null'),
+      2: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2_pack2') || 'null'),
+      3: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2_pack3') || 'null')
+    }
+  };
+  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'svoyak_all_3_packs.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  if (typeof showToast === 'function') showToast('Все 3 игры сохранены в файл!');
+}
+
+function importAllPacks(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data || !data.packs) throw new Error('Неверный формат файла');
+      if (data.packs[1]) localStorage.setItem('svoyak_standalone_questions_v2', JSON.stringify(data.packs[1]));
+      if (data.packs[2]) localStorage.setItem('svoyak_standalone_questions_v2_pack2', JSON.stringify(data.packs[2]));
+      if (data.packs[3]) localStorage.setItem('svoyak_standalone_questions_v2_pack3', JSON.stringify(data.packs[3]));
+      switchGamePack(data.activePack && [1, 2, 3].includes(data.activePack) ? data.activePack : 1);
+      if (typeof showToast === 'function') showToast('Все 3 игры успешно загружены!');
+    } catch (err) {
+      alert('Не удалось прочитать файл: ' + err.message);
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsText(file);
 }
     const AVATARS = ['😎', '🦊', '👑', '🔥', '🎸', '🎬', '🐱', '🚀', '🎧', '🎯'];
     const COLORS = ['#ec4899', '#22d3ee', '#f59e0b', '#10b981', '#a855f7', '#fb7185'];
