@@ -1387,6 +1387,7 @@
           <span id="sound-label">Звук</span>
         </button>
         <button class="util-btn" onclick="openEditor()">✏️ Редактор</button>
+        <button class="util-btn" onclick="window.resetCurrentGame()" style="color: #fca5a5;">↺ Заново</button>
       </div>
     </div>
   </header>
@@ -2243,7 +2244,65 @@ function importAllPacks(input) {
       document.getElementById('setup-screen').classList.remove('hidden');
       renderSetupPlayers();
     }
+window.resetCurrentGame = async function () {
+  if (!confirm('Начать игру заново? Все очки обнулятся, а открытые вопросы вернутся на табло. Код комнаты останется прежним.')) return;
 
+  try {
+    // 1. Останавливаем таймер финала и закрываем модалку вопроса, если открыты
+    if (typeof finalTimer !== 'undefined' && finalTimer) {
+      clearInterval(finalTimer);
+      finalTimer = null;
+    }
+    const qModal = document.getElementById('question-modal');
+    if (qModal) qModal.classList.add('hidden');
+
+    // 2. Сбрасываем статус «отвечено» у всех вопросов во всех раундах
+    if (typeof gameData !== 'undefined' && Array.isArray(gameData.rounds)) {
+      gameData.rounds.forEach(round => {
+        if (!round || !Array.isArray(round.themes)) return;
+        round.themes.forEach(theme => {
+          if (!theme || !Array.isArray(theme.questions)) return;
+          theme.questions.forEach(q => {
+            if (!q) return;
+            q.answered = false;
+            q.played = false;
+            q.used = false;
+          });
+        });
+      });
+    }
+
+    // 3. Обнуляем локальный счёт игроков и перерисовываем нижнюю панель
+    if (typeof players !== 'undefined' && Array.isArray(players)) {
+      players.forEach(p => { p.score = 0; });
+      if (typeof renderScoreboard === 'function') renderScoreboard();
+    }
+
+    // 4. Обнуляем очки всех игроков в Firebase (код комнаты НЕ меняется)
+    if (typeof roomCode !== 'undefined' && roomCode && typeof playersColRef === 'function' && typeof getDocs === 'function' && typeof updateDoc === 'function') {
+      const snap = await getDocs(playersColRef(roomCode));
+      const updates = [];
+      snap.forEach((d) => {
+        updates.push(updateDoc(d.ref, { score: 0 }));
+      });
+      await Promise.all(updates);
+    }
+    if (typeof roomCode !== 'undefined' && roomCode && typeof roomDocRef === 'function' && typeof updateDoc === 'function') {
+      await updateDoc(roomDocRef(roomCode), {
+        phase: 'round1',
+        currentQuestion: null
+      });
+    }
+
+    // 5. Возвращаем на Раунд 1 и перерисовываем табло
+    if (typeof switchRound === 'function') {
+      switchRound(0);
+    }
+  } catch (e) {
+    console.error('Ошибка сброса игры:', e);
+    alert('Ошибка при сбросе игры: ' + e.message);
+  }
+};
     function switchRound(roundIdx) {
       currentRoundIdx = roundIdx;
       document.querySelectorAll('.round-btn').forEach(btn => {
