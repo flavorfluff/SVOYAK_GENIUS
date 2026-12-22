@@ -1314,6 +1314,52 @@
       justify-content: space-between;
       gap: 8px;
     }
+    /* =====================================================================
+       МЕДИА В ВОПРОСАХ (КАРТИНКИ И АУДИО)
+    ===================================================================== */
+    .media-container {
+      margin: 12px auto 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 100%;
+    }
+    .question-img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 14px;
+      border: 2px solid rgba(34, 211, 238, 0.35);
+      object-fit: contain;
+      background: rgba(0, 0, 0, 0.35);
+    }
+    .question-audio {
+      width: 100%;
+      max-width: 420px;
+      height: 40px;
+      outline: none;
+    }
+    .media-upload-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .media-file-btn {
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: var(--cyan);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .media-preview-mini {
+      max-height: 60px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
   </style>
 </head>
 <body>
@@ -1541,6 +1587,7 @@
       <div id="final-question-stage" class="hidden">
         <div style="background:var(--bg);border:1px solid rgba(34,211,238,0.45);border-radius:18px;padding:20px;text-align:center;margin-bottom:16px;">
           <p id="final-question-text" style="margin:0;font-size:clamp(18px,3.5vw,24px);font-weight:800;"></p>
+          <div id="final-media-container" class="media-container hidden"></div>
           <div style="margin-top:14px;display:flex;align-items:center;justify-content:center;gap:10px;">
             <span style="font-size:13px;color:var(--text-muted);">Таймер:</span>
             <strong id="final-timer" style="font-size:24px;color:var(--amber);">30</strong>
@@ -1611,6 +1658,7 @@
       <!-- Обычный вопрос -->
       <div id="normal-question-panel">
         <div id="modal-question-text" class="q-text-box"></div>
+        <div id="modal-media-container" class="media-container hidden"></div>
         <div id="modal-answer-box" class="answer-box hidden">
           <div style="font-size:11px;font-weight:800;text-transform:uppercase;color:var(--emerald);">Правильный ответ</div>
           <div id="modal-answer-text" style="font-size:20px;font-weight:900;margin-top:4px;"></div>
@@ -2210,12 +2258,44 @@
         window.syncPlayerScore(players[idx].id, players[idx].score);
       }
     }
+function renderMediaInContainer(containerId, obj) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      let hasMedia = false;
 
+      if (obj && obj.img) {
+        hasMedia = true;
+        const img = document.createElement('img');
+        img.src = obj.img;
+        img.className = 'question-img';
+        img.alt = 'Изображение к вопросу';
+        container.appendChild(img);
+      }
+
+      if (obj && obj.audio) {
+        hasMedia = true;
+        const audio = document.createElement('audio');
+        audio.src = obj.audio;
+        audio.controls = true;
+        audio.className = 'question-audio';
+        container.appendChild(audio);
+      }
+
+      container.classList.toggle('hidden', !hasMedia);
+    }
+
+    function stopAllQuestionMedia() {
+      document.querySelectorAll('.question-audio').forEach(a => {
+        try { a.pause(); a.currentTime = 0; } catch (e) {}
+      });
+    }
     function showNormalQuestion() {
       document.getElementById('secret-transfer-panel').classList.add('hidden');
       document.getElementById('modifier-panel').classList.add('hidden');
       document.getElementById('normal-question-panel').classList.remove('hidden');
       document.getElementById('modal-question-text').textContent = currentQuestionRef.obj.q;
+      renderMediaInContainer('modal-media-container', currentQuestionRef.obj);
       document.getElementById('modal-answer-text').textContent = currentQuestionRef.obj.a;
       document.getElementById('btn-unlock-buzzers').classList.toggle('hidden', !isOnlineHost);
       renderBuzzButtons();
@@ -2287,6 +2367,7 @@
 
     function closeQuestionModal(markUsed) {
       stopQuestionTimer();
+      stopAllQuestionMedia();
       if (markUsed && currentQuestionRef) {
         usedCells.add(`${currentQuestionRef.r}-${currentQuestionRef.c}-${currentQuestionRef.q}`);
         renderBoard(currentRoundIdx);
@@ -2355,6 +2436,7 @@
       document.getElementById('final-bets-stage').classList.add('hidden');
       document.getElementById('final-question-stage').classList.remove('hidden');
       document.getElementById('final-question-text').textContent = gameData.final.q;
+      renderMediaInContainer('final-media-container', gameData.final);
       document.getElementById('final-correct-answer-text').textContent = gameData.final.a;
       finalTimeLeft = 30;
       document.getElementById('final-timer').textContent = finalTimeLeft;
@@ -2536,7 +2618,27 @@
       if (!editorDraft?.final) return;
       editorDraft.final[field] = val;
     }
-
+function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
+      const file = input.files?.[0];
+      if (!file) return;
+      const maxMB = targetType === 'audio' ? 2.5 : 1.5;
+      if (file.size > maxMB * 1024 * 1024) {
+        showToast(`Файл слишком большой (макс. ${maxMB} МБ). Лучше вставьте ссылку.`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target.result;
+        if (rIdx === 'final') {
+          editorDraft.final[targetType] = dataUrl;
+        } else {
+          editorDraft.rounds[rIdx].categories[cIdx].questions[qIdx][targetType] = dataUrl;
+        }
+        renderEditorBody();
+        showToast(targetType === 'img' ? 'Картинка загружена!' : 'Аудио загружено!');
+      };
+      reader.readAsDataURL(file);
+    }
     function renderEditorBody() {
       const body = document.getElementById('editor-body');
       if (!body || !editorDraft) return;
@@ -2555,6 +2657,23 @@
             <div class="ed-q-field">
               <label class="editor-field-label" for="editor-final-a">Ответ на финал</label>
               <input id="editor-final-a" class="field-input" type="text" value="${escapeHtml(editorDraft.final.a || '')}" oninput="updateDraftFinal('a', this.value)" />
+            </div>
+            <div class="ed-q-field">
+              <label class="editor-field-label">Картинка к финалу (ссылка или файл)</label>
+              <div class="media-upload-row">
+                <input class="field-input" style="flex:1;min-width:160px;" type="text" placeholder="https://... или media/final.jpg" value="${escapeHtml(editorDraft.final.img || '')}" oninput="updateDraftFinal('img', this.value)" />
+                <label class="media-file-btn">📁 Файл<input type="file" accept="image/*" class="hidden" onchange="handleMediaFileUpload(this, 'img', 'final')" /></label>
+                ${editorDraft.final.img ? `<button type="button" class="mini-btn" onclick="updateDraftFinal('img', '');renderEditorBody()">✕</button>` : ''}
+              </div>
+              ${editorDraft.final.img ? `<img src="${escapeHtml(editorDraft.final.img)}" class="media-preview-mini" style="margin-top:6px;" />` : ''}
+            </div>
+            <div class="ed-q-field">
+              <label class="editor-field-label">Аудио к финалу (ссылка MP3 или файл)</label>
+              <div class="media-upload-row">
+                <input class="field-input" style="flex:1;min-width:160px;" type="text" placeholder="https://... или media/final.mp3" value="${escapeHtml(editorDraft.final.audio || '')}" oninput="updateDraftFinal('audio', this.value)" />
+                <label class="media-file-btn">🎵 Файл<input type="file" accept="audio/*" class="hidden" onchange="handleMediaFileUpload(this, 'audio', 'final')" /></label>
+                ${editorDraft.final.audio ? `<button type="button" class="mini-btn" onclick="updateDraftFinal('audio', '');renderEditorBody()">✕</button>` : ''}
+              </div>
             </div>
           </div>
         `;
@@ -2593,6 +2712,23 @@
                   <div class="ed-q-field">
                     <label class="editor-field-label">Ответ</label>
                     <input class="field-input" type="text" value="${escapeHtml(qObj.a || '')}" oninput="updateDraftQuestion(${editorActiveTab}, ${cIdx}, ${qIdx}, 'a', this.value)" />
+                  </div>
+                  <div class="ed-q-field">
+                    <label class="editor-field-label">Картинка (ссылка или файл)</label>
+                    <div class="media-upload-row">
+                      <input class="field-input" style="flex:1;min-width:160px;" type="text" placeholder="https://... или media/pic.jpg" value="${escapeHtml(qObj.img || '')}" oninput="updateDraftQuestion(${editorActiveTab}, ${cIdx}, ${qIdx}, 'img', this.value)" />
+                      <label class="media-file-btn">📁 Файл<input type="file" accept="image/*" class="hidden" onchange="handleMediaFileUpload(this, 'img', ${editorActiveTab}, ${cIdx}, ${qIdx})" /></label>
+                      ${qObj.img ? `<button type="button" class="mini-btn" title="Удалить" onclick="updateDraftQuestion(${editorActiveTab}, ${cIdx}, ${qIdx}, 'img', '');renderEditorBody()">✕</button>` : ''}
+                    </div>
+                    ${qObj.img ? `<img src="${escapeHtml(qObj.img)}" class="media-preview-mini" style="margin-top:6px;" />` : ''}
+                  </div>
+                  <div class="ed-q-field">
+                    <label class="editor-field-label">Музыка / Аудио (ссылка MP3 или файл)</label>
+                    <div class="media-upload-row">
+                      <input class="field-input" style="flex:1;min-width:160px;" type="text" placeholder="https://... или media/song.mp3" value="${escapeHtml(qObj.audio || '')}" oninput="updateDraftQuestion(${editorActiveTab}, ${cIdx}, ${qIdx}, 'audio', this.value)" />
+                      <label class="media-file-btn">🎵 Файл<input type="file" accept="audio/*" class="hidden" onchange="handleMediaFileUpload(this, 'audio', ${editorActiveTab}, ${cIdx}, ${qIdx})" /></label>
+                      ${qObj.audio ? `<button type="button" class="mini-btn" title="Удалить" onclick="updateDraftQuestion(${editorActiveTab}, ${cIdx}, ${qIdx}, 'audio', '');renderEditorBody()">✕</button>` : ''}
+                    </div>
                   </div>
                 </div>
               `;
