@@ -785,7 +785,7 @@
     }
 
     /* =====================================================================
-       ИГРОВОЕ ПОЛЕ (РАУНДЫ 1–3)
+       ИГРОВОЕ ПОЛЕ (РАУНДЫ 1–4)
     ===================================================================== */
     .game-screen {
       flex: 1;
@@ -1378,7 +1378,8 @@
         <button class="round-btn active" data-round="0" onclick="switchRound(0)">Раунд 1</button>
         <button class="round-btn" data-round="1" onclick="switchRound(1)">Раунд 2</button>
         <button class="round-btn" data-round="2" onclick="switchRound(2)">Раунд 3</button>
-        <button class="round-btn" data-round="3" onclick="switchRound(3)">🏆 Финал</button>
+        <button class="round-btn" data-round="3" onclick="switchRound(3)">Раунд 4</button>
+        <button class="round-btn" data-round="4" onclick="switchRound(4)">🏆 Финал</button>
       </div>
 
       <div class="header-actions">
@@ -1556,7 +1557,7 @@
     </div>
   </main>
 
-  <!-- ==================== ИГРОВОЕ ПОЛЕ (РАУНДЫ 1–3) ==================== -->
+  <!-- ==================== ИГРОВОЕ ПОЛЕ (РАУНДЫ 1–4) ==================== -->
   <main id="game-screen" class="game-screen hidden">
     <div class="round-bar">
       <h2 id="current-round-heading" class="round-heading">РАУНД 1</h2>
@@ -1694,26 +1695,22 @@
         <h3 style="margin:0;font-size:20px;">✏️ Визуальный редактор вопросов</h3>
         <button class="btn btn-ghost" style="padding:6px 12px;" onclick="closeEditor()">✕</button>
       </div>
-<div id="pack-switcher" class="editor-tabs" style="margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:8px;">
-        <button type="button" class="editor-tab-btn" data-pack="1" onclick="switchGamePack(1)">🎮 Игра 1</button>
-        <button type="button" class="editor-tab-btn" data-pack="2" onclick="switchGamePack(2)">🎮 Игра 2</button>
-        <button type="button" class="editor-tab-btn" data-pack="3" onclick="switchGamePack(3)">🎮 Игра 3</button>
-      </div>
       <div id="editor-tabs" class="editor-tabs">
         <button class="editor-tab-btn active" data-tab="0" onclick="switchEditorTab(0)">Раунд 1</button>
         <button class="editor-tab-btn" data-tab="1" onclick="switchEditorTab(1)">Раунд 2</button>
         <button class="editor-tab-btn" data-tab="2" onclick="switchEditorTab(2)">Раунд 3</button>
-        <button class="editor-tab-btn" data-tab="3" onclick="switchEditorTab(3)">🏆 Финал</button>
+        <button class="editor-tab-btn" data-tab="3" onclick="switchEditorTab(3)">Раунд 4</button>
+        <button class="editor-tab-btn" data-tab="4" onclick="switchEditorTab(4)">🏆 Финал</button>
       </div>
 
       <div id="editor-body" class="editor-body editor-scroll"></div>
 
       <div class="editor-modal-footer">
         <button class="btn btn-ghost" onclick="resetEditorDefault()">🔄 Сбросить по умолчанию</button>
-        <button type="button" class="btn btn-ghost" onclick="exportAllPacks()">💾 Скачать все 3 игры</button>
+        <button type="button" class="btn btn-ghost" onclick="exportGameData()">💾 Скачать игру</button>
         <label class="btn btn-ghost" style="cursor:pointer;">
           📂 Загрузить
-          <input type="file" accept=".json,application/json" class="hidden" onchange="importAllPacks(this)" />
+          <input type="file" accept=".json,application/json" class="hidden" onchange="importGameData(this)" />
         </label>
         <button class="btn btn-cyan" onclick="saveEditor()">💾 Сохранить и применить</button>
       </div>
@@ -1728,87 +1725,44 @@
 
   <script>
     /* =========================================================================
-       ДАННЫЕ ПО УМОЛЧАНИЮ (НЕЙТРАЛЬНЫЕ)
+       ДАННЫЕ ПО УМОЛЧАНИЮ (1 ИГРА: 4 РАУНДА ПО 5 ТЕМ × 5 ВОПРОСОВ + ФИНАЛ)
     ========================================================================= */
-    const PACK_INDEX_KEY = 'svoyak_active_pack_v1';
-let currentPackId = parseInt(localStorage.getItem(PACK_INDEX_KEY) || '1', 10);
-if (![1, 2, 3].includes(currentPackId)) currentPackId = 1;
-let STORAGE_KEY = currentPackId === 1
-  ? 'svoyak_standalone_questions_v2'
-  : `svoyak_standalone_questions_v2_pack${currentPackId}`;
+    const STORAGE_KEY = 'svoyak_standalone_questions_v3';
 
-function updatePackButtonsUI() {
-  document.querySelectorAll('#pack-switcher .editor-tab-btn').forEach((btn) => {
-    btn.classList.toggle('active', Number(btn.dataset.pack) === currentPackId);
-  });
-}
-
-function switchGamePack(packId) {
-  if (![1, 2, 3].includes(packId)) return;
-  currentPackId = packId;
-  localStorage.setItem(PACK_INDEX_KEY, String(packId));
-  STORAGE_KEY = packId === 1
-    ? 'svoyak_standalone_questions_v2'
-    : `svoyak_standalone_questions_v2_pack${packId}`;
-
-  if (typeof loadGameData === 'function') {
-    gameData = loadGameData();
-  } else {
-    try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
-      gameData = saved || JSON.parse(JSON.stringify(DEFAULT_GAME_DATA));
-    } catch (e) {
-      gameData = JSON.parse(JSON.stringify(DEFAULT_GAME_DATA));
+    function exportGameData() {
+      const blob = new Blob([JSON.stringify(gameData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'svoyak_game.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      if (typeof showToast === 'function') showToast('Игра сохранена в файл!');
     }
-  }
 
-  editorDraft = JSON.parse(JSON.stringify(gameData));
-  updatePackButtonsUI();
-  if (typeof renderEditorBody === 'function') renderEditorBody();
-  if (typeof renderBoard === 'function') renderBoard(currentRoundIdx || 0);
-  if (typeof showToast === 'function') showToast(`Выбрана Игра ${packId}`);
-}
-    function exportAllPacks() {
-  const backup = {
-    version: 1,
-    activePack: currentPackId,
-    packs: {
-      1: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2') || 'null'),
-      2: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2_pack2') || 'null'),
-      3: JSON.parse(localStorage.getItem('svoyak_standalone_questions_v2_pack3') || 'null')
+    function importGameData(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || !Array.isArray(data.rounds)) throw new Error('Неверный формат файла');
+          gameData = data;
+          editorDraft = JSON.parse(JSON.stringify(gameData));
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(gameData));
+          if (typeof renderEditorBody === 'function') renderEditorBody();
+          if (currentRoundIdx < 4 && typeof renderBoard === 'function') renderBoard(currentRoundIdx);
+          if (typeof showToast === 'function') showToast('Игра успешно загружена!');
+        } catch (err) {
+          alert('Не удалось прочитать файл: ' + err.message);
+        } finally {
+          input.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
-  };
-  const blob = new Blob([JSON.stringify(backup)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'svoyak_all_3_packs.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  if (typeof showToast === 'function') showToast('Все 3 игры сохранены в файл!');
-}
 
-function importAllPacks(input) {
-  const file = input.files && input.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      const data = JSON.parse(e.target.result);
-      if (!data || !data.packs) throw new Error('Неверный формат файла');
-      if (data.packs[1]) localStorage.setItem('svoyak_standalone_questions_v2', JSON.stringify(data.packs[1]));
-      if (data.packs[2]) localStorage.setItem('svoyak_standalone_questions_v2_pack2', JSON.stringify(data.packs[2]));
-      if (data.packs[3]) localStorage.setItem('svoyak_standalone_questions_v2_pack3', JSON.stringify(data.packs[3]));
-      switchGamePack(data.activePack && [1, 2, 3].includes(data.activePack) ? data.activePack : 1);
-      if (typeof showToast === 'function') showToast('Все 3 игры успешно загружены!');
-    } catch (err) {
-      alert('Не удалось прочитать файл: ' + err.message);
-    } finally {
-      input.value = '';
-    }
-  };
-  reader.readAsText(file);
-}
     const AVATARS = ['😎', '🦊', '👑', '🔥', '🎸', '🎬', '🐱', '🚀', '🎧', '🎯'];
     const COLORS = ['#ec4899', '#22d3ee', '#f59e0b', '#10b981', '#a855f7', '#fb7185'];
 
@@ -1856,6 +1810,16 @@ function importAllPacks(input) {
                 { value: 400, q: 'Как называется вымышленная валюта в серии игр Fallout?', a: 'Крышки' },
                 { value: 500, q: 'Какой фильм получил «Оскар» за лучший фильм в 1994 году: «Побег из Шоушенка» или «Форрест Гамп»?', a: 'Форрест Гамп' }
               ]
+            },
+            {
+              title: 'Кухни мира',
+              questions: [
+                { value: 100, q: 'Какое итальянское блюдо традиционно состоит из лепёшки, томатного соуса и сыра?', a: 'Пицца' },
+                { value: 200, q: 'Японское блюдо из риса с уксусом и морепродуктов.', a: 'Суши / роллы' },
+                { value: 300, q: 'Мексиканский соус из авокадо, лайма и томатов.', a: 'Гуакамоле' },
+                { value: 400, q: 'Французский луковый суп обычно подают с гренкой и расплавленным...', a: 'Сыром' },
+                { value: 500, q: 'Традиционный испанский холодный томатный суп.', a: 'Гаспачо' }
+              ]
             }
           ]
         },
@@ -1901,6 +1865,16 @@ function importAllPacks(input) {
                 { value: 800, q: 'Какой снаряд толкают в лёгкой атлетике?', a: 'Ядро' },
                 { value: 1000, q: 'Как называется подача в теннисе, после которой соперник не коснулся мяча?', a: 'Эйс' }
               ]
+            },
+            {
+              title: 'Животный мир',
+              questions: [
+                { value: 200, q: 'Самое быстрое сухопутное животное на планете.', a: 'Гепард' },
+                { value: 400, q: 'Какая птица не умеет летать, но отлично плавает?', a: 'Пингвин' },
+                { value: 600, q: 'Сколько сердец у осьминога?', a: 'Три' },
+                { value: 800, q: 'Какое млекопитающее умеет летать?', a: 'Летучая мышь' },
+                { value: 1000, q: 'У какого животного самый длинный язык относительно тела?', a: 'Хамелеон / муравьед' }
+              ]
             }
           ]
         },
@@ -1923,7 +1897,7 @@ function importAllPacks(input) {
                 { value: 300, q: 'Кисломолочный напиток с пузырьками газа, родом с Кавказа.', a: 'Кефир / айран' },
                 { value: 600, q: 'Сыр, который традиционно используют для итальянского десерта тирамису.', a: 'Маскарпоне' },
                 { value: 900, q: 'Сгущённое молоко, которое варили в банке несколько часов до карамельного цвета.', a: 'Варёная сгущёнка' },
-                { value: 1200, q: 'Традиционный японский молочный десерт? Нет — это индийский йогуртовый напиток с манго.', a: 'Ласси' },
+                { value: 1200, q: 'Индийский йогуртовый напиток, часто с манго.', a: 'Ласси' },
                 { value: 1500, q: 'Какой молочный продукт получают при сбивании сливок?', a: 'Сливочное масло' }
               ]
             },
@@ -1945,6 +1919,71 @@ function importAllPacks(input) {
                 { value: 900, q: 'Как называется наша галактика?', a: 'Млечный Путь' },
                 { value: 1200, q: 'Кто стал первым человеком, вышедшим в открытый космос?', a: 'Алексей Леонов' },
                 { value: 1500, q: 'У какой планеты самые заметные и яркие кольца?', a: 'Сатурн' }
+              ]
+            },
+            {
+              title: 'Музыка',
+              questions: [
+                { value: 300, q: 'Сколько струн у классической шестиструнной гитары?', a: 'Шесть' },
+                { value: 600, q: 'Как называется самый высокий женский оперный голос?', a: 'Сопрано' },
+                { value: 900, q: 'Какой инструмент называют «королём инструментов»?', a: 'Орган' },
+                { value: 1200, q: 'Сколько нот в классической октаве?', a: 'Семь' },
+                { value: 1500, q: 'Группа, исполнившая хит «Bohemian Rhapsody».', a: 'Queen' }
+              ]
+            }
+          ]
+        },
+        {
+          title: 'Раунд 4',
+          categories: [
+            {
+              title: 'Технологии',
+              questions: [
+                { value: 400, q: 'Какая компания создала операционную систему Android?', a: 'Google' },
+                { value: 800, q: 'Как расшифровывается аббревиатура USB?', a: 'Universal Serial Bus' },
+                { value: 1200, q: 'В каком году вышел первый iPhone?', a: '2007' },
+                { value: 1600, q: 'Как называется основной язык разметки веб-страниц?', a: 'HTML' },
+                { value: 2000, q: 'Кто считается основателем компании Microsoft вместе с Полом Алленом?', a: 'Билл Гейтс' }
+              ]
+            },
+            {
+              title: 'История',
+              questions: [
+                { value: 400, q: 'В каком веке было построено большинство египетских пирамид в Гизе?', a: '26–25 вв. до н. э.' },
+                { value: 800, q: 'Как назывался древний город, погребённый под пеплом Везувия?', a: 'Помпеи' },
+                { value: 1200, q: 'В каком году пала Берлинская стена?', a: '1989' },
+                { value: 1600, q: 'Кто из мореплавателей открыл морской путь в Индию вокруг Африки?', a: 'Васко да Гама' },
+                { value: 2000, q: 'Какое государство существовало в Южной Америке и славилось городом Мачу-Пикчу?', a: 'Империя инков' }
+              ]
+            },
+            {
+              title: 'Литература',
+              questions: [
+                { value: 400, q: 'Кто написал роман «Мастер и Маргарита»?', a: 'Михаил Булгаков' },
+                { value: 800, q: 'Как звали верного оруженосца Дон Кихота?', a: 'Санчо Панса' },
+                { value: 1200, q: 'Кто автор серии книг о Гарри Поттере?', a: 'Джоан Роулинг' },
+                { value: 1600, q: 'В каком городе разворачивается действие «Преступления и наказания»?', a: 'Санкт-Петербург' },
+                { value: 2000, q: 'Кто написал антиутопию «1984»?', a: 'Джордж Оруэлл' }
+              ]
+            },
+            {
+              title: 'Автомобили',
+              questions: [
+                { value: 400, q: 'Сколько колец на эмблеме Audi?', a: 'Четыре' },
+                { value: 800, q: 'В какой стране производят автомобили Volvo?', a: 'Швеция' },
+                { value: 1200, q: 'Какая марка автомобилей использует лошадь на логотипе (итальянский суперкар)?', a: 'Ferrari' },
+                { value: 1600, q: 'Что означает буква «E» в названии электромобиля EV?', a: 'Electric' },
+                { value: 2000, q: 'Как называется знаменитый заводской район Детройта, давший ему прозвище?', a: 'Город моторов (Motor City)' }
+              ]
+            },
+            {
+              title: 'Обо всём',
+              questions: [
+                { value: 400, q: 'Сколько дней в високосном году?', a: '366' },
+                { value: 800, q: 'Какой элемент обозначается символом Au в таблице Менделеева?', a: 'Золото' },
+                { value: 1200, q: 'Сколько зубов у взрослого человека в норме?', a: '32' },
+                { value: 1600, q: 'Какая страна известна как «Страна восходящего солнца»?', a: 'Япония' },
+                { value: 2000, q: 'Как называется наука о погоде и атмосфере?', a: 'Метеорология' }
               ]
             }
           ]
@@ -2244,71 +2283,60 @@ function importAllPacks(input) {
       document.getElementById('setup-screen').classList.remove('hidden');
       renderSetupPlayers();
     }
-window.resetCurrentGame = async function () {
-  if (!confirm('Начать игру заново? Все очки обнулятся, а открытые вопросы вернутся на табло. Код комнаты останется прежним.')) return;
 
-  try {
-    // 1. Останавливаем таймер финала и закрываем модалку вопроса, если открыты
-    if (typeof finalTimer !== 'undefined' && finalTimer) {
-      clearInterval(finalTimer);
-      finalTimer = null;
-    }
-    const qModal = document.getElementById('question-modal');
-    if (qModal) qModal.classList.add('hidden');
+    window.resetCurrentGame = async function () {
+      if (!confirm('Начать игру заново? Все очки обнулятся, а открытые вопросы вернутся на табло. Код комнаты останется прежним.')) return;
 
-    // 2. Сбрасываем статус «отвечено» у всех вопросов во всех раундах
-    if (typeof gameData !== 'undefined' && Array.isArray(gameData.rounds)) {
-      gameData.rounds.forEach(round => {
-        if (!round || !Array.isArray(round.themes)) return;
-        round.themes.forEach(theme => {
-          if (!theme || !Array.isArray(theme.questions)) return;
-          theme.questions.forEach(q => {
-            if (!q) return;
-            q.answered = false;
-            q.played = false;
-            q.used = false;
+      try {
+        // 1. Останавливаем таймер финала и закрываем модалку вопроса, если открыты
+        if (typeof finalTimer !== 'undefined' && finalTimer) {
+          clearInterval(finalTimer);
+          finalTimer = null;
+        }
+        const qModal = document.getElementById('question-modal');
+        if (qModal) qModal.classList.add('hidden');
+
+        // 2. Сбрасываем сыгранные клетки
+        usedCells.clear();
+
+        // 3. Обнуляем локальный счёт игроков и перерисовываем нижнюю панель
+        if (typeof players !== 'undefined' && Array.isArray(players)) {
+          players.forEach(p => { p.score = 0; });
+          if (typeof renderScoreboard === 'function') renderScoreboard();
+        }
+
+        // 4. Обнуляем очки всех игроков в Firebase (код комнаты НЕ меняется)
+        if (typeof roomCode !== 'undefined' && roomCode && typeof playersColRef === 'function' && typeof getDocs === 'function' && typeof updateDoc === 'function') {
+          const snap = await getDocs(playersColRef(roomCode));
+          const updates = [];
+          snap.forEach((d) => {
+            updates.push(updateDoc(d.ref, { score: 0 }));
           });
-        });
-      });
-    }
+          await Promise.all(updates);
+        }
+        if (typeof roomCode !== 'undefined' && roomCode && typeof roomDocRef === 'function' && typeof updateDoc === 'function') {
+          await updateDoc(roomDocRef(roomCode), {
+            phase: 'round1',
+            currentQuestion: null
+          });
+        }
 
-    // 3. Обнуляем локальный счёт игроков и перерисовываем нижнюю панель
-    if (typeof players !== 'undefined' && Array.isArray(players)) {
-      players.forEach(p => { p.score = 0; });
-      if (typeof renderScoreboard === 'function') renderScoreboard();
-    }
+        // 5. Возвращаем на Раунд 1 и перерисовываем табло
+        if (typeof switchRound === 'function') {
+          switchRound(0);
+        }
+      } catch (e) {
+        console.error('Ошибка сброса игры:', e);
+        alert('Ошибка при сбросе игры: ' + e.message);
+      }
+    };
 
-    // 4. Обнуляем очки всех игроков в Firebase (код комнаты НЕ меняется)
-    if (typeof roomCode !== 'undefined' && roomCode && typeof playersColRef === 'function' && typeof getDocs === 'function' && typeof updateDoc === 'function') {
-      const snap = await getDocs(playersColRef(roomCode));
-      const updates = [];
-      snap.forEach((d) => {
-        updates.push(updateDoc(d.ref, { score: 0 }));
-      });
-      await Promise.all(updates);
-    }
-    if (typeof roomCode !== 'undefined' && roomCode && typeof roomDocRef === 'function' && typeof updateDoc === 'function') {
-      await updateDoc(roomDocRef(roomCode), {
-        phase: 'round1',
-        currentQuestion: null
-      });
-    }
-
-    // 5. Возвращаем на Раунд 1 и перерисовываем табло
-    if (typeof switchRound === 'function') {
-      switchRound(0);
-    }
-  } catch (e) {
-    console.error('Ошибка сброса игры:', e);
-    alert('Ошибка при сбросе игры: ' + e.message);
-  }
-};
     function switchRound(roundIdx) {
       currentRoundIdx = roundIdx;
       document.querySelectorAll('.round-btn').forEach(btn => {
         btn.classList.toggle('active', Number(btn.dataset.round) === roundIdx);
       });
-      if (roundIdx === 3) {
+      if (roundIdx === 4) {
         document.getElementById('game-screen').classList.add('hidden');
         document.getElementById('final-screen').classList.remove('hidden');
         initFinalScreen();
@@ -2350,8 +2378,8 @@ window.resetCurrentGame = async function () {
       document.getElementById('modal-category').textContent = cat.title;
       document.getElementById('modal-value').textContent = qObj.value;
       if (typeof window.syncQuestionToRoom === 'function') {
-    window.syncQuestionToRoom({ cat: cat.title, val: qObj.value, text: qObj.q });
-  }
+        window.syncQuestionToRoom({ cat: cat.title, val: qObj.value, text: qObj.q });
+      }
       document.querySelectorAll('.val-span').forEach(el => { el.textContent = qObj.value; });
       document.getElementById('modal-answer-box').classList.add('hidden');
       const badge = document.getElementById('modal-special-badge');
@@ -2390,7 +2418,7 @@ window.resetCurrentGame = async function () {
       const container = document.getElementById('scoreboard-container');
       if (!container) return;
       container.innerHTML = players.map((p, idx) => `
-        <div class="score-card ${idx === activePickerIdx ? 'active-picker' : ''}" style="border-color:${idx === activePickerIdx ? 'var(--amber)' : p.color + '88'}" onclick="activePickerIdx=${idx};renderScoreboard();if(currentRoundIdx<3)renderBoard(currentRoundIdx)">
+        <div class="score-card ${idx === activePickerIdx ? 'active-picker' : ''}" style="border-color:${idx === activePickerIdx ? 'var(--amber)' : p.color + '88'}" onclick="activePickerIdx=${idx};renderScoreboard();if(currentRoundIdx<4)renderBoard(currentRoundIdx)">
           <div style="min-width:0;">
             <div class="score-name" style="color:${p.color}">${p.avatar} ${escapeHtml(p.name)}</div>
           </div>
@@ -2411,7 +2439,8 @@ window.resetCurrentGame = async function () {
         window.syncPlayerScore(players[idx].id, players[idx].score);
       }
     }
-function renderMediaInContainer(containerId, obj) {
+
+    function renderMediaInContainer(containerId, obj) {
       const container = document.getElementById(containerId);
       if (!container) return;
       container.innerHTML = '';
@@ -2443,6 +2472,7 @@ function renderMediaInContainer(containerId, obj) {
         try { a.pause(); a.currentTime = 0; } catch (e) {}
       });
     }
+
     function showNormalQuestion() {
       document.getElementById('secret-transfer-panel').classList.add('hidden');
       document.getElementById('modifier-panel').classList.add('hidden');
@@ -2532,8 +2562,8 @@ function renderMediaInContainer(containerId, obj) {
         window.syncRoomState({ phase: 'board', buzzOpen: false, buzzedPlayerId: null, buzzedPlayerName: null });
       }
       if (typeof window.syncQuestionToRoom === 'function') {
-    window.syncQuestionToRoom(null);
-  }
+        window.syncQuestionToRoom(null);
+      }
     }
 
     function startQuestionTimer(sec) {
@@ -2725,7 +2755,6 @@ function renderMediaInContainer(containerId, obj) {
       renderEditorTabs();
       renderEditorBody();
       document.getElementById('editor-modal').classList.remove('hidden');
-      updatePackButtonsUI();
     }
 
     function closeEditor() {
@@ -2775,7 +2804,8 @@ function renderMediaInContainer(containerId, obj) {
       if (!editorDraft?.final) return;
       editorDraft.final[field] = val;
     }
-function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
+
+    function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
       const file = input.files?.[0];
       if (!file) return;
       const maxMB = targetType === 'audio' ? 2.5 : 1.5;
@@ -2796,11 +2826,12 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
       };
       reader.readAsDataURL(file);
     }
+
     function renderEditorBody() {
       const body = document.getElementById('editor-body');
       if (!body || !editorDraft) return;
 
-      if (editorActiveTab === 3) {
+      if (editorActiveTab === 4) {
         body.innerHTML = `
           <div class="ed-q-card">
             <div>
@@ -2915,7 +2946,7 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(gameData));
       } catch (e) {}
       closeEditor();
-      if (currentRoundIdx < 3) renderBoard(currentRoundIdx);
+      if (currentRoundIdx < 4) renderBoard(currentRoundIdx);
       showToast('Вопросы сохранены и применены!');
     }
 
@@ -2926,7 +2957,7 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
         localStorage.removeItem(STORAGE_KEY);
       } catch (e) {}
       renderEditorBody();
-      if (currentRoundIdx < 3) renderBoard(currentRoundIdx);
+      if (currentRoundIdx < 4) renderBoard(currentRoundIdx);
       showToast('Восстановлены вопросы по умолчанию');
     }
 
@@ -2955,16 +2986,16 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
     async function ensureFirebase() {
       if (currentUser && db) return true;
       try {
-    const firebaseConfig = {
-        apiKey: "AIzaSyDm4hzSG_Up_CWaQ8cCtDdrUEV--wS722Q",
-        authDomain: "svoyak-38357.firebaseapp.com",
-        databaseURL: "https://svoyak-38357-default-rtdb.firebaseio.com",
-        projectId: "svoyak-38357",
-        storageBucket: "svoyak-38357.firebasestorage.app",
-        messagingSenderId: "487216136949",
-        appId: "1:487216136949:web:7c3ea8f82faeda01ac3bbc",
-        measurementId: "G-C5P0MYK0C1"
-    };
+        const firebaseConfig = {
+          apiKey: "AIzaSyDm4hzSG_Up_CWaQ8cCtDdrUEV--wS722Q",
+          authDomain: "svoyak-38357.firebaseapp.com",
+          databaseURL: "https://svoyak-38357-default-rtdb.firebaseio.com",
+          projectId: "svoyak-38357",
+          storageBucket: "svoyak-38357.firebasestorage.app",
+          messagingSenderId: "487216136949",
+          appId: "1:487216136949:web:7c3ea8f82faeda01ac3bbc",
+          measurementId: "G-C5P0MYK0C1"
+        };
         const app = initializeApp(firebaseConfig);
         auth = getAuth(app);
         db = getFirestore(app);
@@ -3153,103 +3184,108 @@ function handleMediaFileUpload(input, targetType, rIdx, cIdx, qIdx) {
             badge.textContent = 'Ожидайте вопроса от ведущего';
           }
           const qBox = document.getElementById('ctrl-question-box');
-        const qMeta = document.getElementById('ctrl-question-meta');
-        const qText = document.getElementById('ctrl-question-text');
-        if (qBox && qMeta && qText) {
-          const cq = data && data.currentQuestion;
-          if (cq && cq.text) {
-            qMeta.textContent = `${cq.cat || ''} · ${cq.val || ''}`.replace(/^ · | · $/g, '');
-            qText.textContent = cq.text;
-            qBox.classList.remove('hidden');
-          } else {
-            qBox.classList.add('hidden');
+          const qMeta = document.getElementById('ctrl-question-meta');
+          const qText = document.getElementById('ctrl-question-text');
+          if (qBox && qMeta && qText) {
+            const cq = data && data.currentQuestion;
+            if (cq && cq.text) {
+              qMeta.textContent = `${cq.cat || ''} · ${cq.val || ''}`.replace(/^ · | · $/g, '');
+              qText.textContent = cq.text;
+              qBox.classList.remove('hidden');
+            } else {
+              qBox.classList.add('hidden');
+            }
           }
-        }
           const finalCard = document.getElementById('ctrl-final-card');
-if (finalCard) finalCard.classList.toggle('hidden', !(data && data.phase === 'final'));
+          if (finalCard) finalCard.classList.toggle('hidden', !(data && data.phase === 'final'));
         }, (e) => console.error('Controller room snapshot error:', e));
-window.launchConfetti = function () {
-  const colors = ['#f59e0b', '#06b6d4', '#10b981', '#ec4899', '#8b5cf6', '#facc15'];
-  for (let i = 0; i < 45; i++) {
-    const p = document.createElement('div');
-    const size = Math.random() * 8 + 5;
-    p.style.cssText = `
-      position: fixed;
-      top: -12px;
-      left: ${Math.random() * 100}vw;
-      width: ${size}px;
-      height: ${size * 0.6}px;
-      background: ${colors[Math.floor(Math.random() * colors.length)]};
-      border-radius: 2px;
-      z-index: 99999;
-      pointer-events: none;
-      transform: rotate(${Math.random() * 360}deg);
-    `;
-    document.body.appendChild(p);
-    const duration = Math.random() * 1200 + 1200;
-    const xMove = (Math.random() - 0.5) * 160;
-    p.animate([
-      { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
-      { transform: `translate(${xMove}px, 105vh) rotate(${Math.random() * 720}deg)`, opacity: 0.2 }
-    ], { duration, easing: 'cubic-bezier(.25,.46,.45,.94)' }).onfinish = () => p.remove();
-  }
-};
+
+        window.launchConfetti = function () {
+          const colors = ['#f59e0b', '#06b6d4', '#10b981', '#ec4899', '#8b5cf6', '#facc15'];
+          for (let i = 0; i < 45; i++) {
+            const p = document.createElement('div');
+            const size = Math.random() * 8 + 5;
+            p.style.cssText = `
+              position: fixed;
+              top: -12px;
+              left: ${Math.random() * 100}vw;
+              width: ${size}px;
+              height: ${size * 0.6}px;
+              background: ${colors[Math.floor(Math.random() * colors.length)]};
+              border-radius: 2px;
+              z-index: 99999;
+              pointer-events: none;
+              transform: rotate(${Math.random() * 360}deg);
+            `;
+            document.body.appendChild(p);
+            const duration = Math.random() * 1200 + 1200;
+            const xMove = (Math.random() - 0.5) * 160;
+            p.animate([
+              { transform: `translate(0, 0) rotate(0deg)`, opacity: 1 },
+              { transform: `translate(${xMove}px, 105vh) rotate(${Math.random() * 720}deg)`, opacity: 0.2 }
+            ], { duration, easing: 'cubic-bezier(.25,.46,.45,.94)' }).onfinish = () => p.remove();
+          }
+        };
+
         window.launchSadEmojis = function () {
-  const emojis = ['😢', '😞', '😔', '💔', '🌧️'];
-  for (let i = 0; i < 20; i++) {
-    const p = document.createElement('div');
-    const size = Math.random() * 14 + 22;
-    p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
-    p.style.cssText = `
-      position: fixed;
-      top: -40px;
-      left: ${Math.random() * 92}vw;
-      font-size: ${size}px;
-      z-index: 99999;
-      pointer-events: none;
-    `;
-    document.body.appendChild(p);
-    const duration = Math.random() * 1000 + 1800;
-    const xMove = (Math.random() - 0.5) * 80;
-    p.animate([
-      { transform: `translate(0, 0) rotate(0deg)`, opacity: 0.95 },
-      { transform: `translate(${xMove}px, 105vh) rotate(${(Math.random() - 0.5) * 40}deg)`, opacity: 0.1 }
-    ], { duration, easing: 'ease-in' }).onfinish = () => p.remove();
-  }
-};
+          const emojis = ['😢', '😞', '😔', '💔', '🌧️'];
+          for (let i = 0; i < 20; i++) {
+            const p = document.createElement('div');
+            const size = Math.random() * 14 + 22;
+            p.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+            p.style.cssText = `
+              position: fixed;
+              top: -40px;
+              left: ${Math.random() * 92}vw;
+              font-size: ${size}px;
+              z-index: 99999;
+              pointer-events: none;
+            `;
+            document.body.appendChild(p);
+            const duration = Math.random() * 1000 + 1800;
+            const xMove = (Math.random() - 0.5) * 80;
+            p.animate([
+              { transform: `translate(0, 0) rotate(0deg)`, opacity: 0.95 },
+              { transform: `translate(${xMove}px, 105vh) rotate(${(Math.random() - 0.5) * 40}deg)`, opacity: 0.1 }
+            ], { duration, easing: 'ease-in' }).onfinish = () => p.remove();
+          }
+        };
+
         if (unsubPlayers) unsubPlayers();
         unsubPlayers = onSnapshot(playersColRef(code), (pSnap) => {
           const list = [];
           pSnap.forEach(d => list.push({ id: d.id, ...d.data() }));
           list.sort((a, b) => (b.score || 0) - (a.score || 0));
           const rankIdx = list.findIndex(p => p.id === myPlayerId);
-        if (rankIdx !== -1) {
-  const newScore = list[rankIdx].score || 0;
-  if (typeof window._lastCtrlScore === 'number') {
-    if (newScore > window._lastCtrlScore) {
-      if (window.launchConfetti) window.launchConfetti();
-    } else if (newScore < window._lastCtrlScore) {
-      if (window.launchSadEmojis) window.launchSadEmojis();
-    }
-  }
-  window._lastCtrlScore = newScore;
-  document.getElementById('ctrl-score').textContent = newScore;
-  document.getElementById('ctrl-rank').textContent = `${rankIdx + 1} место`;
-}
+          if (rankIdx !== -1) {
+            const newScore = list[rankIdx].score || 0;
+            if (typeof window._lastCtrlScore === 'number') {
+              if (newScore > window._lastCtrlScore) {
+                if (window.launchConfetti) window.launchConfetti();
+              } else if (newScore < window._lastCtrlScore) {
+                if (window.launchSadEmojis) window.launchSadEmojis();
+              }
+            }
+            window._lastCtrlScore = newScore;
+            document.getElementById('ctrl-score').textContent = newScore;
+            document.getElementById('ctrl-rank').textContent = `${rankIdx + 1} место`;
+          }
         }, (e) => console.error('Controller players snapshot error:', e));
       } catch (e) {
         err.textContent = 'Ошибка входа: ' + e.message;
         err.classList.remove('hidden');
       }
     };
-window.syncQuestionToRoom = async function (qPayload) {
-  if (!roomCode || !db) return;
-  try {
-    await updateDoc(roomDocRef(roomCode), { currentQuestion: qPayload || null });
-  } catch (e) {
-    console.error('syncQuestionToRoom error:', e);
-  }
-};
+
+    window.syncQuestionToRoom = async function (qPayload) {
+      if (!roomCode || !db) return;
+      try {
+        await updateDoc(roomDocRef(roomCode), { currentQuestion: qPayload || null });
+      } catch (e) {
+        console.error('syncQuestionToRoom error:', e);
+      }
+    };
+
     window.pressOnlineBuzzer = async function () {
       if (!isOnlinePlayer || !roomCode || !db || !myPlayerId) return;
       if (navigator.vibrate) navigator.vibrate([60, 30, 80]);
