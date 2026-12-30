@@ -1750,7 +1750,12 @@
           if (!data || !Array.isArray(data.rounds)) throw new Error('Неверный формат файла');
           gameData = data;
           editorDraft = JSON.parse(JSON.stringify(gameData));
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(gameData));
+                    try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(gameData));
+          } catch (storageErr) {
+            console.warn('localStorage переполнен, игра загружена только в память:', storageErr);
+            if (typeof showToast === 'function') showToast('Файл большой: игра загружена (до перезагрузки страницы)');
+          }
           if (typeof renderEditorBody === 'function') renderEditorBody();
           if (currentRoundIdx < 4 && typeof renderBoard === 'function') renderBoard(currentRoundIdx);
           if (typeof showToast === 'function') showToast('Игра успешно загружена!');
